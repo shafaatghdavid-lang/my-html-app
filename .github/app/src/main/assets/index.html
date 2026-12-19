@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Locker</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  font-family:Arial,sans-serif;
+  background:#101827;color:white
+}
+h2{text-align:center;color:#55d6be}
+#status{text-align:center;color:#b8c5d6}
+.app{
+  background:#1e293b;
+  padding:15px;margin:10px 0;
+  border-radius:12px;
+  display:flex;justify-content:space-between;
+  align-items:center
+}
+button{
+  background:#13b89c;color:#fff;
+  border:0;border-radius:8px;
+  padding:10px 16px;font-size:14px
+}
+</style>
+</head>
+<body>
+
+<h2>مدیریت برنامه‌ها</h2>
+<p id="status">در حال دریافت فهرست برنامه‌ها...</p>
+<div id="apps"></div>
+
+<script>
+function loadApps(){
+  const container=document.getElementById("apps");
+  const status=document.getElementById("status");
+
+  if(!window.AndroidBridge){
+    status.textContent="ارتباط با اندروید برقرار نشد.";
+    return;
+  }
+
+  try{
+    const apps=JSON.parse(AndroidBridge.getInstalledApps());
+    container.innerHTML="";
+
+    apps.sort((a,b)=>a.name.localeCompare(b.name));
+
+    apps.forEach(app=>{
+      const item=document.createElement("div");
+      item.className="app";
+
+      const name=document.createElement("span");
+      name.textContent=app.name;
+
+      const button=document.createElement("button");
+      button.textContent="اجرا";
+      button.onclick=()=>{
+        if(!AndroidBridge.launchApp(app.pkg)){
+          alert("امکان اجرای این برنامه وجود ندارد.");
+        }
+      };
+
+      item.appendChild(name);
+      item.appendChild(button);
+      container.appendChild(item);
+    });
+
+    status.textContent="تعداد برنامه‌ها: "+apps.length;
+  }catch(e){
+    status.textContent="خطا در دریافت فهرست برنامه‌ها";
+  }
+}
+
+window.onload=loadApps;
+</script>
+</body>
+</html>
