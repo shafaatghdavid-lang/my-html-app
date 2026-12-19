@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>قفل‌ساز برنامه‌ها</title>
+<style>
+:root{--bg:#0f1220;--card:#1a1f35;--accent:#6c8cff;--danger:#ff5d6c;--ok:#3ccf91;--text:#e8ebf5;--muted:#8b93b0;--border:#2a3154}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Vazirmatn,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:var(--card);position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border)}
+h1{font-size:18px;margin:0}
+h2{margin:0 0 12px;font-size:17px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;margin-inline-start:6px}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn.danger{background:var(--danger)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 12px;text-align:center;position:relative}
+.card .icon{font-size:36px}
+.card .name{margin-top:8px;font-size:14px;word-break:break-word}
+.card .lock{position:absolute;top:8px;left:10px;font-size:14px}
+.card .actions{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.card .actions .btn{margin:0;padding:8px 10px;font-size:13px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:400px;max-height:90vh;overflow:auto}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.msg{font-size:13px;margin-top:10px;min-height:18px}
+.msg.err{color:var(--danger)}
+.msg.ok{color:var(--ok)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.pattern-canvas{width:100%;max-width:260px;aspect-ratio:1;display:block;margin:10px auto;touch-action:none;background:var(--bg);border-radius:12px;border:1px solid var(--border)}
+.center{text-align:center}
+.pick-list{max-height:55vh;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.pick-item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px;color:var(--text);text-align:right;cursor:pointer;font:inherit;width:100%}
+.pick-item img{width:36px;height:36px;border-radius:8px;flex-shrink:0}
+.pick-emoji{font-size:28px;width:36px;text-align:center;flex-shrink:0}
+.installed-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:center;min-width:0}
+.installed-card img{width:42px;height:42px;object-fit:contain;border-radius:9px}
+.installed-card .name{font-size:13px;margin:7px 0;overflow-wrap:anywhere}
+.installed-card .pkg{font-size:10px;color:var(--muted);direction:ltr;overflow-wrap:anywhere}
+.installed-card .btn{margin:8px 0 0;padding:7px 9px;font-size:12px}
+.installed-card .btn:disabled{opacity:.55;cursor:default}
+.storage-box{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px;font-size:13px}
+.storage-status{display:flex;align-items:center;gap:8px;font-size:14px}
+.light{width:14px;height:14px;border-radius:50%;display:inline-block;background:var(--muted);flex-shrink:0}
+.light.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.light.off{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+.light.busy{background:#f5c542;box-shadow:0 0 8px #f5c542}
+.bar{height:8px;background:var(--border);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar > div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔐 قفل‌ساز برنامه‌ها</h1>
+  <div>
+    <button class="btn ghost" id="btnSettings" title="تنظیمات">⚙️</button>
+    <button class="btn" id="btnAdd">+ افزودن</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 16px 0;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">🔐 برنامه‌های قفل‌شده</h2>
+      <button class="btn ghost" id="btnAddInstalled">+ انتخاب برنامه</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="empty">هنوز برنامه‌ای به قفل‌ساز اضافه نشده است.</div>
+  </section>
+
+  <section id="installedSection">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">📱 تمام برنامه‌های نصب‌شده</h2>
+      <button class="btn ghost" id="btnRefreshInstalled">↻ بروزرسانی</button>
+    </div>
+    <div style="padding:10px 16px 0">
+      <input id="installedKeyword" placeholder="جستجو در برنامه‌های گوشی...">
+      <div class="hint" id="installedStatus">در حال دریافت فهرست برنامه‌ها...</div>
+    </div>
+    <div class="grid" id="installedGrid"></div>
+  </section>
+</main>
+
+<!-- نمایش قفل -->
+<div class="overlay" id="ovLock">
+  <div class="modal">
+    <h2 id="lockTitle"></h2>
+    <div class="msg" id="lockMsg"></div>
+    <div id="lockPinWrap" class="hidden">
+      <input id="lockInput" type="password" autocomplete="off">
+      <div class="row"><button class="btn" id="lockOk">تأیید</button></div>
+    </div>
+    <div id="lockPattern" class="hidden">
+      <canvas id="lockCanvas" class="pattern-canvas" width="300" height="300"></canvas>
+    </div>
+    <div id="lockBio" class="hidden center">
+      <button class="btn" id="bioRetry">اسکن اثرانگشت</button>
+    </div>
+    <div class="row"><button class="btn ghost" id="lockCancel">انصراف</button></div>
+  </div>
+</div>
+
+<!-- ویرایش / افزودن -->
+<div class="overlay" id="ovEdit">
+  <div class="modal">
+    <h2 id="editTitle"></h2>
+    <label>نام برنامه</label>
+    <input id="eName" maxlength="60">
+    <label>آیکون (ایموجی)</label>
+    <input id="eIcon" maxlength="4" placeholder="📱">
+    <label>آدرس (URL یا مسیر فایل)</label>
+    <input id="eUrl" placeholder="https://...">
+    <label>نوع قفل</label>
+    <select id="eType">
+      <option value="none">بدون قفل</option>
+      <option value="pin">پین عددی</option>
+      <option value="password">پسورد</option>
+      <option value="pattern">الگو</option>
+      <option value="bio">اثرانگشت</option>
+    </select>
+
+    <div id="secPin" class="hidden">
+      <label>پین (۴ تا ۸ رقم) یا پسورد (حداقل ۴ کاراکتر)</label>
+      <input id="eSec1" type="password" autocomplete="new-password">
+      <label>تکرار</label>
+      <input id="eSec2" type="password" autocomplete="new-password">
+    </div>
+
+    <div id="secPattern" class="hidden">
+      <label>الگو را رسم کنید (حداقل ۴ نقطه) و یک بار دیگر برای تأیید رسم کنید</label>
+      <canvas id="eCanvas" class="pattern-canvas" width="300" height="300"></canvas>
+    </div>
+
+    <div id="secBio" class="hidden">
+      <button class="btn ghost" id="eBioBtn">ثبت اثرانگشت برای این برنامه</button>
+    </div>
+
+    <div class="hint" id="eHint"></div>
+    <div class="msg" id="eMsg"></div>
+    <div class="row">
+      <button class="btn danger hidden" id="eDelete">حذف</button>
+      <button class="btn ghost" id="eCancel">انصراف</button>
+      <button class="btn" id="eSave">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<!-- انتخاب از برنامه‌های نصب‌شده (فقط در اندروید با AndroidBridge) -->
+<div class="overlay" id="ovPick">
+  <div class="modal">
+    <h2>📱 برنامه‌های نصب‌شده</h2>
+    <input id="pKeyword" placeholder="جستجو...">
+    <div id="pList" class="pick-list"></div>
+    <div class="row">
+      <button class="btn ghost" id="pManual">افزودن دستی</button>
+      <button class="btn ghost" id="pClose">بستن</button>
+    </div>
+  </div>
+</div>
+
+<!-- تنظیمات -->
+<div class="overlay" id="ovSet">
+  <div class="modal">
+    <h2>⚙️ تنظیمات</h2>
+    <label>حداکثر تلاش ناموفق</label>
+    <input id="sMax" type="number" min="1" max="20">
+    <label>مدت قفل پس از تلاش‌های ناموفق (ثانیه)</label>
+    <input id="sCool" type="number" min="5" max="3600">
+    <div class="hint">این تنظیمات در localStorage ذخیره می‌شوند. داده برنامه‌ها در IndexedDB است.</div>
+    <div class="storage-box">
+      <div class="storage-status">
+        <span class="light" id="stLight"></span>
+        <span id="stText">در حال بررسی...</span>
+      </div>
+      <div class="hint" id="stDetail"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="stCheck">بررسی وضعیت</button>
+        <button class="btn ghost" id="capRun">تست ظرفیت ۵ گیگابایتی</button>
+        <button class="btn danger hidden" id="capStop">توقف</button>
+      </div>
+      <div class="bar hidden" id="capWrap"><div id="capBar"></div></div>
+      <div class="hint" id="capMsg"></div>
+    </div>
+    <div class="row"><button class="btn danger" id="sReset">پاک‌سازی همه داده‌ها</button></div>
+    <div class="row">
+      <button class="btn ghost" id="sClose">بستن</button>
+      <button class="btn" id="sSave">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= کمک‌ها ================= */
+const $ = id => document.getElementById(id);
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function newId(){ return 'app_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function randHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n))); }
+async function digest(salt, secret){
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + secret)));
+}
+async function makeSecretLock(type, secret){
+  const salt = randHex(16);
+  return { type, salt, hash: await digest(salt, secret) };
+}
+function isSafeUrl(u){ return !/^\s*(javascript|data|vbscript):/i.test(u); }
+function b64(buf){
+  let s = ''; for (const x of new Uint8Array(buf)) s += String.fromCharCode(x);
+  return btoa(s);
+}
+function unb64(s){ return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+const TYPE_LABEL = { none:'بدون قفل', pin:'پین', password:'پسورد', pattern:'الگو', bio:'اثرانگشت' };
+
+/* ================= تنظیمات (localStorage) ================= */
+const SETTINGS_KEY = 'applocker_settings_v1';
+const DEFAULTS = { maxAttempts: 5, cooldownSec: 30 };
+function loadSettings(){
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
+  catch (e) { return { ...DEFAULTS }; }
+}
+function saveSettings(){
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { console.warn(e); }
+}
+let settings = loadSettings();
+
+/* ================= IndexedDB ================= */
+let db = null;
+let apps = [];
+const unlocked = new Set(); // فقط در حافظه؛ با رفرش صفحه دوباره قفل می‌شود
+
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('AppLockerDB', 2);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('apps')) d.createObjectStore('apps', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('capacity')) d.createObjectStore('capacity');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function reqP(r){
+  return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+}
+const store = mode => db.transaction('apps', mode).objectStore('apps');
+const dbAll = () => reqP(store('readonly').getAll());
+const dbPut = rec => reqP(store('readwrite').put(rec));
+const dbDel = id => reqP(store('readwrite').delete(id));
+
+async function refresh(){
+  apps = (await dbAll()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  render();
+}
+
+/* ================= نمایش لیست ================= */
+function render(){
+  const grid = $('grid');
+  grid.textContent = '';
+  $('empty').classList.toggle('hidden', apps.length > 0);
+  apps.forEach(app => {
+    const card = el('div', 'card');
+    const lk = el('div', 'lock', app.lock.type === 'none' ? '' : (unlocked.has(app.id) ? '🔓' : '🔒'));
+    const act = el('div', 'actions');
+    const bOpen = el('button', 'btn', 'باز کردن');
+    bOpen.onclick = () => openApp(app);
+    const bEdit = el('button', 'btn ghost', 'ویرایش');
+    bEdit.onclick = () => editApp(app);
+    act.append(bOpen, bEdit);
+    card.append(lk, el('div', 'icon', app.icon), el('div', 'name', app.name), el('div', 'hint', TYPE_LABEL[app.lock.type]), act);
+    grid.append(card);
+  });
+}
+
+/* ================= باز کردن برنامه ================= */
+function openApp(app){
+  if (app.lock.type === 'none' || unlocked.has(app.id)) return launch(app);
+  openLock(app, () => launch(app));
+}
+function launch(app){
+  if (app.pkg && hasBridge()) {
+    try { AndroidBridge.launchApp(app.pkg); }
+    catch (e) { alert('باز کردن برنامه ناموفق بود: ' + e.message); }
+    return;
+  }
+  if (!app.url) return alert('برای این برنامه آدرسی ثبت نشده است.');
+  if (!isSafeUrl(app.url)) return alert('آدرس نامعتبر است.');
+  window.open(app.url, '_blank', 'noopener');
+}
+
+/* ================= صفحه قفل ================= */
+let lockCtx = null;
+let lockPad = null;
+
+function cooldownLeft(app){
+  const r = (app.lockedUntil || 0) - Date.now();
+  return r > 0 ? Math.ceil(r / 1000) : 0;
+}
+function setLockMsg(t, err){
+  const m = $('lockMsg');
+  m.textContent = t;
+  m.className = 'msg ' + (err ? 'err' : '');
+}
+function openLock(app, onOk){
+  lockCtx = { app, onOk };
+  const t = app.lock.type;
+  $('lockTitle').textContent = '🔐 ' + app.name;
+  $('lockInput').value = '';
+  $('lockInput').inputMode = t === 'pin' ? 'numeric' : 'text';
+  $('lockInput').placeholder = t === 'pin' ? 'پین' : 'پسورد';
+  $('lockPinWrap').classList.toggle('hidden', t !== 'pin' && t !== 'password');
+  $('lockPattern').classList.toggle('hidden', t !== 'pattern');
+  $('lockBio').classList.toggle('hidden', t !== 'bio');
+  if (lockPad) lockPad.reset();
+  setLockMsg('');
+  $('ovLock').classList.add('show');
+
+  const wait = cooldownLeft(app);
+  if (wait > 0) setLockMsg(`تلاش‌های ناموفق زیاد بود؛ ${wait} ثانیه صبر کنید`, true);
+  else if (t === 'pin' || t === 'password') setTimeout(() => $('lockInput').focus(), 50);
+  else if (t === 'bio') setTimeout(tryBio, 200);
+}
+function closeLock(){
+  $('ovLock').classList.remove('show');
+  lockCtx = null;
+}
+async function submitLock(secret){
+  if (!lockCtx) return;
+  const app = lockCtx.app;
+  const wait = cooldownLeft(app);
+  if (wait > 0) return setLockMsg(`صبر کنید: ${wait} ثانیه`, true);
+
+  let ok = false;
+  try {
+    if (app.lock.type === 'bio') ok = await verifyBio(app.lock.credId);
+    else ok = (await digest(app.lock.salt, secret)) === app.lock.hash;
+  } catch (e) {
+    return setLockMsg('خطا: ' + e.message, true);
+  }
+
+  if (ok) {
+    app.fails = 0;
+    app.lockedUntil = 0;
+    await dbPut(app);
+    unlocked.add(app.id);
+    const cb = lockCtx.onOk;
+    closeLock();
+    render();
+    cb();
+    return;
+  }
+
+  app.fails = (app.fails || 0) + 1;
+  if (app.fails >= settings.maxAttempts) {
+    app.lockedUntil = Date.now() + settings.cooldownSec * 1000;
+    app.fails = 0;
+    setLockMsg(`تلاش‌های ناموفق زیاد؛ ${settings.cooldownSec} ثانیه قفل شد`, true);
+  } else {
+    setLockMsg(`نادرست است (${settings.maxAttempts - app.fails} تلاش باقی مانده)`, true);
+  }
+  await dbPut(app);
+  if (lockPad) lockPad.reset();
+  $('lockInput').value = '';
+}
+async function tryBio(){ if (lockCtx) await submitLock(''); }
+
+$('lockOk').onclick = () => submitLock($('lockInput').value);
+$('lockInput').onkeydown = e => { if (e.key === 'Enter') submitLock($('lockInput').value); };
+$('lockCancel').onclick = closeLock;
+$('bioRetry').onclick = tryBio;
+lockPad = makePattern($('lockCanvas'), v => {
+  if (lockCtx && lockCtx.app.lock.type === 'pattern') submitLock(v);
+});
+
+/* ================= ویرایشگر ================= */
+let editing = null;   // برنامهٔ در حال ویرایش (null = افزودن)
+let draft = null;     // قفل تازه‌ساخته‌شده برای الگو/اثرانگشت
+let patFirst = null;  // اولین رسم الگو برای تأیید
+let editPad = null;
+let editPkg = null;   // نام بستهٔ اندروید (فقط وقتی از لیست نصب‌شده انتخاب شده)
+
+function editApp(app){
+  if (app.lock.type === 'none' || unlocked.has(app.id)) return showEditor(app);
+  openLock(app, () => showEditor(app));
+}
+function showEditor(app = null){
+  editing = app;
+  editPkg = app ? (app.pkg || null) : null;
+  draft = null;
+  patFirst = null;
+  $('editTitle').textContent = app ? 'ویرایش برنامه' : 'افزودن برنامه';
+  $('eName').value = app ? app.name : '';
+  $('eIcon').value = app ? app.icon : '';
+  $('eUrl').value = app ? (app.url || '') : '';
+  $('eType').value = app ? app.lock.type : 'none';
+  $('eSec1').value = '';
+  $('eSec2').value = '';
+  $('eDelete').classList.toggle('hidden', !app);
+  setEMsg('');
+  $('ovEdit').classList.add('show');
+  updateSecUI();
+}
+function closeEditor(){
+  $('ovEdit').classList.remove('show');
+  editing = null;
+  draft = null;
+  patFirst = null;
+}
+function setEMsg(t, err, ok){
+  const m = $('eMsg');
+  m.textContent = t;
+  m.className = 'msg ' + (err ? 'err' : ok ? 'ok' : '');
+}
+function updateSecUI(){
+  const t = $('eType').value;
+  $('secPin').classList.toggle('hidden', t !== 'pin' && t !== 'password');
+  $('secPattern').classList.toggle('hidden', t !== 'pattern');
+  $('secBio').classList.toggle('hidden', t !== 'bio');
+  $('eSec1').inputMode = t === 'pin' ? 'numeric' : 'text';
+  $('eSec2').inputMode = t === 'pin' ? 'numeric' : 'text';
+  let hint = '';
+  if (editing && t !== 'none') {
+    hint = t === editing.lock.type
+      ? 'قفل فعلی حفظ می‌شود؛ برای تغییر، رمز یا الگوی جدید وارد کنید.'
+      : 'نوع قفل تغییر کرده؛ تنظیم جدید لازم است.';
+  }
+  if (!editing && !hasBridge()) {
+    hint = 'لیست برنامه‌های نصب‌شده فقط در نسخهٔ اندروید (برنامهٔ APK) فعال است. در مرورگر، نام و آدرس را دستی وارد کنید.';
+  }
+  $('eHint').textContent = hint;
+  patFirst = null;
+  if (editPad) editPad.reset();
+}
+
+editPad = makePattern($('eCanvas'), async v => {
+  if ($('eType').value !== 'pattern') return;
+  if (v.split('-').length < 4) {
+    setEMsg('حداقل ۴ نقطه لازم است', true);
+    return editPad.reset();
+  }
+  if (patFirst === null) {
+    patFirst = v;
+    setEMsg('یک بار دیگر همان الگو را رسم کنید');
+  } else if (patFirst === v) {
+    draft = await makeSecretLock('pattern', v);
+    patFirst = null;
+    setEMsg('الگو ثبت شد؛ برای ذخیره «ذخیره» را بزنید', false, true);
+  } else {
+    patFirst = null;
+    setEMsg('الگوها یکسان نیستند؛ دوباره شروع کنید', true);
+  }
+  editPad.reset();
+});
+
+$('eType').onchange = () => { draft = null; setEMsg(''); updateSecUI(); };
+$('eBioBtn').onclick = async () => {
+  try {
+    const credId = await registerBio($('eName').value.trim() || 'app');
+    draft = { type: 'bio', credId };
+    setEMsg('اثرانگشت ثبت شد؛ برای ذخیره «ذخیره» را بزنید', false, true);
+  } catch (e) {
+    setEMsg('ثبت اثرانگشت ناموفق بود: ' + e.message, true);
+  }
+};
+$('eCancel').onclick = closeEditor;
+
+async function saveEditor(){
+  const name = $('eName').value.trim();
+  if (!name) return setEMsg('نام برنامه را وارد کنید', true);
+  const url = $('eUrl').value.trim();
+  if (url && !isSafeUrl(url)) return setEMsg('آدرس نامعتبر است', true);
+
+  const t = $('eType').value;
+  let lock = null;
+  try {
+    if (t === 'none') {
+      lock = { type: 'none' };
+    } else if (t === 'pin' || t === 'password') {
+      const a = $('eSec1').value, b = $('eSec2').value;
+      if (a) {
+        if (a !== b) return setEMsg('پین/پسورد با تکرارش یکسان نیست', true);
+        if (t === 'pin' && !/^\d{4,8}$/.test(a)) return setEMsg('پین باید ۴ تا ۸ رقم باشد', true);
+        if (t === 'password' && a.length < 4) return setEMsg('پسورد حداقل ۴ کاراکتر باشد', true);
+        lock = await makeSecretLock(t, a);
+      } else if (editing && editing.lock.type === t) {
+        lock = editing.lock;
+      } else {
+        return setEMsg('پین/پسورد را وارد کنید', true);
+      }
+    } else { // pattern / bio
+      if (draft && draft.type === t) lock = draft;
+      else if (editing && editing.lock.type === t) lock = editing.lock;
+      else return setEMsg('ابتدا ' + (t === 'pattern' ? 'الگو' : 'اثرانگشت') + ' را تنظیم کنید', true);
+    }
+  } catch (e) {
+    return setEMsg('خطا: ' + e.message, true);
+  }
+
+  const rec = editing ? { ...editing } : { id: newId(), createdAt: Date.now(), fails: 0, lockedUntil: 0 };
+  rec.name = name;
+  rec.icon = $('eIcon').value.trim() || '📱';
+  rec.url = url;
+  rec.pkg = editPkg || null;
+  rec.lock = lock;
+  await dbPut(rec);
+  closeEditor();
+  await refresh();
+  if (hasBridge()) renderInstalledApps();
+}
+$('eSave').onclick = saveEditor;
+
+$('eDelete').onclick = async () => {
+  if (!editing) return;
+  if (!confirm('این برنامه از قفل‌ساز حذف شود؟')) return;
+  await dbDel(editing.id);
+  unlocked.delete(editing.id);
+  closeEditor();
+  await refresh();
+  if (hasBridge()) renderInstalledApps();
+};
+
+$('btnAdd').onclick = () => {
+  if (hasBridge()) openPicker();
+  else showEditor(null);
+};
+
+/* ================= نمایش همه برنامه‌های نصب‌شده در صفحه اصلی ================= */
+let installedAppsCache = [];
+
+function refreshInstalledApps(){
+  const status = $('installedStatus');
+  const grid = $('installedGrid');
+  if (!hasBridge()) {
+    status.textContent = 'برای نمایش برنامه‌های گوشی، نسخه APK باید با AndroidBridge ساخته شود.';
+    grid.textContent = '';
+    return;
+  }
+  status.textContent = 'در حال دریافت فهرست برنامه‌ها...';
+  try {
+    const raw = AndroidBridge.getInstalledApps();
+    const list = JSON.parse(raw || '[]');
+    installedAppsCache = list
+      .filter(x => x && typeof x.pkg === 'string' && typeof x.name === 'string')
+      .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    renderInstalledApps();
+    status.textContent = installedAppsCache.length
+      ? `${installedAppsCache.length} برنامه نصب‌شده شناسایی شد`
+      : 'برنامه‌ای برای نمایش پیدا نشد.';
+  } catch (e) {
+    status.textContent = 'دریافت فهرست برنامه‌ها ناموفق بود: ' + e.message;
+    grid.textContent = '';
+  }
+}
+
+function renderInstalledApps(){
+  const grid = $('installedGrid');
+  const q = ($('installedKeyword').value || '').trim().toLowerCase();
+  grid.textContent = '';
+  const items = installedAppsCache.filter(x =>
+    !q || x.name.toLowerCase().includes(q) || x.pkg.toLowerCase().includes(q)
+  );
+  if (!items.length) {
+    grid.append(el('div', 'empty', 'برنامه‌ای مطابق جستجو پیدا نشد.'));
+    return;
+  }
+  const savedPkgs = new Set(apps.map(a => a.pkg).filter(Boolean));
+  items.forEach(x => {
+    const card = el('div', 'installed-card');
+    if (typeof x.icon === 'string' && x.icon.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.src = x.icon;
+      img.alt = '';
+      card.append(img);
+    } else {
+      card.append(el('div', 'icon', '📱'));
+    }
+    card.append(
+      el('div', 'name', x.name),
+      el('div', 'pkg', x.pkg)
+    );
+    const added = savedPkgs.has(x.pkg);
+    const btn = el('button', 'btn' + (added ? ' ghost' : ''), added ? 'اضافه شده' : 'افزودن به قفل‌ساز');
+    btn.disabled = added;
+    btn.onclick = () => pickApp(x);
+    card.append(btn);
+    grid.append(card);
+  });
+}
+
+$('btnRefreshInstalled').onclick = refreshInstalledApps;
+$('btnAddInstalled').onclick = () => {
+  if (hasBridge()) openPicker();
+  else alert('این قابلیت فقط در نسخه APK متصل به AndroidBridge فعال می‌شود.');
+};
+$('installedKeyword').oninput = renderInstalledApps;
+
+/* ================= انتخاب از برنامه‌های نصب‌شده ================= */
+function hasBridge(){
+  return typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+}
+let pickAll = [];
+function openPicker(){
+  let list = [];
+  try {
+    list = JSON.parse(AndroidBridge.getInstalledApps() || '[]');
+  } catch (e) {
+    alert('خواندن لیست برنامه‌ها ناموفق بود: ' + e.message);
+    return showEditor(null);
+  }
+  pickAll = list
+    .filter(x => x && typeof x.pkg === 'string' && typeof x.name === 'string')
+    .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+  $('pKeyword').value = '';
+  renderPicker();
+  $('ovPick').classList.add('show');
+}
+function renderPicker(){
+  const q = $('pKeyword').value.trim().toLowerCase();
+  const box = $('pList');
+  box.textContent = '';
+  const items = pickAll.filter(x => !q || x.name.toLowerCase().includes(q) || x.pkg.toLowerCase().includes(q));
+  if (!items.length) { box.append(el('div', 'empty', 'برنامه‌ای پیدا نشد')); return; }
+  items.forEach(x => {
+    const row = el('button', 'pick-item');
+    row.type = 'button';
+    if (typeof x.icon === 'string' && x.icon.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.src = x.icon;
+      img.alt = '';
+      row.append(img);
+    } else {
+      row.append(el('span', 'pick-emoji', '📱'));
+    }
+    const t = el('div');
+    t.append(el('div', '', x.name), el('div', 'hint', x.pkg));
+    row.append(t);
+    row.onclick = () => pickApp(x);
+    box.append(row);
+  });
+}
+function pickApp(x){
+  $('ovPick').classList.remove('show');
+  showEditor(null);
+  $('eName').value = x.name;
+  editPkg = x.pkg;
+  setEMsg('برنامه انتخاب شد؛ نوع قفل را تعیین کنید', false, true);
+}
+$('pKeyword').oninput = renderPicker;
+$('pClose').onclick = () => $('ovPick').classList.remove('show');
+$('pManual').onclick = () => {
+  $('ovPick').classList.remove('show');
+  showEditor(null);
+};
+
+/* ================= تنظیمات ================= */
+$('btnSettings').onclick = () => {
+  $('sMax').value = settings.maxAttempts;
+  $('sCool').value = settings.cooldownSec;
+  $('ovSet').classList.add('show');
+  checkStorage();
+};
+$('sClose').onclick = () => $('ovSet').classList.remove('show');
+$('sSave').onclick = () => {
+  const m = parseInt($('sMax').value, 10), c = parseInt($('sCool').value, 10);
+  if (!(m >= 1 && m <= 20) || !(c >= 5 && c <= 3600)) return alert('مقادیر نامعتبر است');
+  settings.maxAttempts = m;
+  settings.cooldownSec = c;
+  saveSettings();
+  $('ovSet').classList.remove('show');
+};
+$('sReset').onclick = async () => {
+  if (!confirm('همه برنامه‌ها و قفل‌ها پاک شوند؟')) return;
+  const t = db.transaction('apps', 'readwrite');
+  t.objectStore('apps').clear();
+  await new Promise(r => t.oncomplete = r);
+  unlocked.clear();
+  await refresh();
+};
+
+/* ================= وضعیت ذخیره‌سازی و تست ظرفیت ================= */
+const GB = 1024 ** 3, MB = 1024 ** 2;
+function fmtBytes(n){
+  return n >= GB ? (n / GB).toFixed(2) + ' گیگابایت' : (n / MB).toFixed(1) + ' مگابایت';
+}
+function setLight(state){ $('stLight').className = 'light ' + state; }
+let capRunning = false;
+let capAbort = false;
+
+async function checkStorage(){
+  setLight('busy');
+  $('stText').textContent = 'در حال بررسی...';
+  const details = [];
+  let active = false;
+  try {
+    if (!db) throw new Error('پایگاه داده باز نشده است');
+    // آزمون واقعی نوشتن و خواندن
+    await reqP(db.transaction('capacity', 'readwrite').objectStore('capacity').put({ t: Date.now() }, '__probe__'));
+    const back = await reqP(db.transaction('capacity', 'readonly').objectStore('capacity').get('__probe__'));
+    if (!back) throw new Error('خواندن داده ناموفق بود');
+    active = true;
+  } catch (e) {
+    details.push('خطا: ' + e.message);
+  }
+  try {
+    if (db && !capRunning) {
+      await reqP(db.transaction('capacity', 'readwrite').objectStore('capacity').delete('__probe__'));
+    }
+  } catch (e) { /* ignore */ }
+
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      details.push(`مصرف: ${fmtBytes(est.usage || 0)} از ${fmtBytes(est.quota || 0)}`);
+    } catch (e) { /* ignore */ }
+  }
+  if (navigator.storage && navigator.storage.persisted) {
+    try {
+      const p = await navigator.storage.persisted();
+      details.push('ذخیره‌سازی دائمی: ' + (p ? 'بله' : 'خیر'));
+    } catch (e) { /* ignore */ }
+  }
+
+  setLight(active ? 'on' : 'off');
+  $('stText').textContent = active ? 'فعال است؛ داده در IndexedDB ذخیره می‌شود' : 'غیرفعال است؛ داده ذخیره نمی‌شود';
+  $('stDetail').textContent = details.join(' | ');
+}
+
+async function runCapacityTest(targetBytes = 5 * GB, chunkBytes = 16 * MB){
+  if (!db || capRunning) return;
+  if (targetBytes >= GB && !confirm('این تست حدود ۵ گیگابایت فضا را موقتاً اشغال می‌کند و پس از پایان پاک می‌شود. ادامه می‌دهید؟')) return;
+
+  capRunning = true;
+  capAbort = false;
+  $('capRun').disabled = true;
+  $('capStop').classList.remove('hidden');
+  $('capWrap').classList.remove('hidden');
+  setLight('busy');
+  $('capBar').style.width = '0%';
+  // یک Blob ثابت استفاده می‌شود تا حافظهٔ RAM پر نشود
+  const chunk = new Blob([new Uint8Array(chunkBytes)]);
+  let written = 0, count = 0, result = '';
+
+  try {
+    while (written < targetBytes && !capAbort) {
+      await reqP(db.transaction('capacity', 'readwrite').objectStore('capacity').put(chunk, 'chunk_' + count));
+      written += chunkBytes;
+      count++;
+      const pct = Math.min(100, (written / targetBytes) * 100);
+      $('capBar').style.width = pct.toFixed(1) + '%';
+      $('capMsg').textContent = `نوشته‌شده: ${fmtBytes(written)} از ${fmtBytes(targetBytes)}`;
+    }
+    result = capAbort
+      ? `متوقف شد در ${fmtBytes(written)}`
+      : `موفق: ${fmtBytes(written)} در IndexedDB نوشته و خوانده شد`;
+  } catch (e) {
+    result = `ناموفق در ${fmtBytes(written)} (${e.name || 'خطا'}: ${e.message || ''})`;
+  }
+
+  // پاک‌سازی داده‌های تست
+  $('capMsg').textContent = 'در حال پاک‌سازی داده‌های تست...';
+  try {
+    const t = db.transaction('capacity', 'readwrite');
+    t.objectStore('capacity').clear();
+    await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); });
+  } catch (e) {
+    result += ' | پاک‌سازی ناموفق: ' + e.message;
+  }
+
+  capRunning = false;
+  $('capRun').disabled = false;
+  $('capStop').classList.add('hidden');
+  $('capMsg').textContent = result;
+  await checkStorage();
+}
+$('stCheck').onclick = checkStorage;
+$('capRun').onclick = () => runCapacityTest();
+$('capStop').onclick = () => { capAbort = true; };
+
+/* ================= الگو (۳×۳) ================= */
+function makePattern(canvas, onDone){
+  const S = 300;
+  const ctx = canvas.getContext('2d');
+  canvas.width = S;
+  canvas.height = S;
+  const dots = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+    dots.push({ i: r * 3 + c, x: 50 + c * 100, y: 50 + r * 100 });
+
+  let seq = [], active = false, pos = null;
+
+  function draw(){
+    ctx.clearRect(0, 0, S, S);
+    if (seq.length) {
+      ctx.strokeStyle = '#6c8cff';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      seq.forEach((i, k) => { const d = dots[i]; k ? ctx.lineTo(d.x, d.y) : ctx.moveTo(d.x, d.y); });
+      if (active && pos) ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+    }
+    dots.forEach(d => {
+      const on = seq.includes(d.i);
+      ctx.beginPath();
+      ctx.fillStyle = on ? '#6c8cff' : '#8b93b0';
+      ctx.arc(d.x, d.y, on ? 14 : 10, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  function xy(e){
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * S / r.width, y: (e.clientY - r.top) * S / r.height };
+  }
+  function hit(p){
+    return dots.find(d => Math.hypot(d.x - p.x, d.y - p.y) <= 28 && !seq.includes(d.i));
+  }
+  function finish(){
+    if (!active) return;
+    active = false;
+    pos = null;
+    const value = seq.join('-');
+    draw();
+    if (seq.length) onDone(value);
+  }
+
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+    active = true;
+    seq = [];
+    pos = xy(e);
+    const h = hit(pos);
+    if (h) seq.push(h.i);
+    draw();
+  };
+  canvas.onpointermove = e => {
+    if (!active) return;
+    pos = xy(e);
+    const h = hit(pos);
+    if (h) seq.push(h.i);
+    draw();
+  };
+  canvas.onpointerup = finish;
+  canvas.onpointercancel = finish;
+
+  draw();
+  return {
+    reset(){ seq = []; pos = null; active = false; draw(); },
+    get value(){ return seq.join('-'); }
+  };
+}
+
+/* ================= اثرانگشت (WebAuthn) ================= */
+async function bioAvailable(){
+  return !!(window.PublicKeyCredential &&
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable &&
+    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+}
+async function registerBio(name){
+  if (!(await bioAvailable())) throw new Error('حسگر اثرانگشت در این دستگاه یا مرورگر در دسترس نیست');
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: 'قفل‌ساز برنامه‌ها' },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name, displayName: name },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+      attestation: 'none',
+      timeout: 60000
+    }
+  });
+  if (!cred) throw new Error('ثبت لغو شد');
+  return b64(cred.rawId);
+}
+async function verifyBio(credId){
+  const a = await navigator.credentials.get({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: 'public-key', id: unb64(credId) }],
+      userVerification: 'required',
+      timeout: 60000
+    }
+  });
+  return !!a;
+}
+
+/* ================= راه‌اندازی ================= */
+(async () => {
+  if (!('indexedDB' in window)) return alert('IndexedDB در این مرورگر پشتیبانی نمی‌شود');
+  db = await openDB();
+  await refresh();
+  refreshInstalledApps();
+})().catch(e => alert('خطا در پایگاه داده: ' + e.message));
+</script>
+</body>
+</html>
