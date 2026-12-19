@@ -7,8 +7,7 @@
     <application
         android:allowBackup="false"
         android:label="App Locker"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:usesCleartextTraffic="true">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name="com.example.applocker.MainActivity"
@@ -20,5 +19,6 @@
             </intent-filter>
 
         </activity>
+
     </application>
 </manifest>
